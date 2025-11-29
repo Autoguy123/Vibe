@@ -1,0 +1,515 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  Search, 
+  RefreshCw, 
+  Copy, 
+  Check, 
+  Heart, 
+  Type, 
+  Sparkles, 
+  Zap, 
+  LayoutTemplate,
+  Code,
+  Moon,
+  Sun,
+  Palette,
+  Loader2,      // Added missing import
+  ArrowRight    // Added missing import
+} from 'lucide-react';
+
+// --- Vibe Engine Data ---
+// A curated list of Google Fonts pairs mapped to specific "vibes" and keywords.
+const FONT_PAIRS = [
+  {
+    id: 'modern-clean',
+    heading: 'Inter',
+    body: 'Roboto',
+    tags: ['clean', 'modern', 'tech', 'startup', 'saas', 'minimalist', 'app'],
+    category: 'Sans-Serif',
+    description: 'Ultra-clean and readable, perfect for UI and tech.',
+  },
+  {
+    id: 'elegant-serif',
+    heading: 'Playfair Display',
+    body: 'Lato',
+    tags: ['elegant', 'wedding', 'luxury', 'fashion', 'jewelry', 'classic', 'serif'],
+    category: 'Serif/Sans',
+    description: 'A timeless combination of high-contrast serif and humanist sans.',
+  },
+  {
+    id: 'retro-bold',
+    heading: 'Abril Fatface',
+    body: 'Poppins',
+    tags: ['retro', 'vintage', 'bold', '70s', 'magazine', 'poster', 'fun'],
+    category: 'Display',
+    description: 'Big personality with a modern geometric balance.',
+  },
+  {
+    id: 'tech-mono',
+    heading: 'Space Mono',
+    body: 'Open Sans',
+    tags: ['code', 'developer', 'cyberpunk', 'future', 'robot', 'glitch', 'data'],
+    category: 'Monospace',
+    description: 'Futuristic code aesthetics grounded by neutral legibility.',
+  },
+  {
+    id: 'friendly-round',
+    heading: 'Nunito',
+    body: 'Quicksand',
+    tags: ['friendly', 'kids', 'education', 'playful', 'soft', 'organic', 'app'],
+    category: 'Rounded',
+    description: 'Soft, rounded terminals that feel approachable and kind.',
+  },
+  {
+    id: 'corporate-trust',
+    heading: 'Montserrat',
+    body: 'Merriweather',
+    tags: ['corporate', 'business', 'trust', 'finance', 'law', 'professional', 'serious'],
+    category: 'Hybrid',
+    description: 'Geometric authority meets traditional readability.',
+  },
+  {
+    id: 'dramatic-display',
+    heading: 'Oswald',
+    body: 'Raleway',
+    tags: ['impact', 'fitness', 'sports', 'loud', 'marketing', 'headline', 'strong'],
+    category: 'Condensed',
+    description: 'Tall, condensed headings for maximum impact.',
+  },
+  {
+    id: 'creative-quirky',
+    heading: 'Comfortaa',
+    body: 'Mulish',
+    tags: ['creative', 'art', 'portfolio', 'quirky', 'unique', 'design'],
+    category: 'Display',
+    description: 'Unconventional shapes for creative endeavors.',
+  },
+  {
+    id: 'editorial-news',
+    heading: 'Lora',
+    body: 'Libre Baskerville',
+    tags: ['news', 'blog', 'writing', 'editorial', 'paper', 'classic'],
+    category: 'Serif',
+    description: 'Optimized for reading long-form content.',
+  },
+  {
+    id: 'brutal-neo',
+    heading: 'Archivo Black',
+    body: 'Work Sans',
+    tags: ['brutalist', 'bold', 'modernist', 'urban', 'street', 'poster'],
+    category: 'Sans',
+    description: 'Heavy weights for a raw, industrial look.',
+  }
+];
+
+// --- Helper Components ---
+
+const FontLoader = ({ heading, body }) => {
+  useEffect(() => {
+    if (!heading || !body) return;
+    
+    const fontToUrl = (font) => font.replace(/\s+/g, '+');
+    const headingUrl = `family=${fontToUrl(heading)}:wght@400;700;900`;
+    const bodyUrl = `family=${fontToUrl(body)}:wght@300;400;500;700`;
+    
+    const link = document.createElement('link');
+    link.href = `https://fonts.googleapis.com/css2?${headingUrl}&${bodyUrl}&display=swap`;
+    link.rel = 'stylesheet';
+    
+    document.head.appendChild(link);
+    
+    return () => {
+      // Optional: Cleanup if needed, but keeping fonts loaded is usually fine for this app
+    };
+  }, [heading, body]);
+  
+  return null;
+};
+
+// --- Main Application ---
+
+export default function App() {
+  const [prompt, setPrompt] = useState('');
+  const [currentPair, setCurrentPair] = useState(FONT_PAIRS[0]);
+  const [isAnimating, setIsAnimating] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [history, setHistory] = useState([]);
+  const [showCode, setShowCode] = useState(false);
+  const [darkMode, setDarkMode] = useState(false);
+  const [activeTab, setActiveTab] = useState('preview'); // 'preview' | 'code'
+  
+  // Ref for the scroll view
+  const previewRef = useRef(null);
+
+  // Generate logic
+  const handleGenerate = (e) => {
+    if (e) e.preventDefault();
+    if (!prompt.trim()) return;
+
+    setIsLoading(true);
+
+    // Simulate AI "thinking" time
+    setTimeout(() => {
+      const lowerPrompt = prompt.toLowerCase();
+      
+      // 1. Scoring system
+      const scoredPairs = FONT_PAIRS.map(pair => {
+        let score = 0;
+        pair.tags.forEach(tag => {
+          if (lowerPrompt.includes(tag)) score += 5;
+        });
+        
+        // Bonus for fuzzy matches or category matches
+        if (lowerPrompt.includes('serif') && pair.category.includes('Serif')) score += 3;
+        if (lowerPrompt.includes('sans') && pair.category.includes('Sans')) score += 3;
+        
+        return { ...pair, score };
+      });
+
+      // 2. Sort by score
+      scoredPairs.sort((a, b) => b.score - a.score);
+
+      // 3. Pick top result, or random if no clear winner (score 0)
+      let selected;
+      if (scoredPairs[0].score > 0) {
+        selected = scoredPairs[0];
+      } else {
+        selected = FONT_PAIRS[Math.floor(Math.random() * FONT_PAIRS.length)];
+      }
+
+      // 4. Update state
+      setCurrentPair(selected);
+      setHistory(prev => [selected, ...prev.filter(p => p.id !== selected.id)].slice(0, 5));
+      setIsLoading(false);
+      setIsAnimating(true);
+      setTimeout(() => setIsAnimating(false), 500);
+
+      // Scroll to preview on mobile
+      if (window.innerWidth < 768) {
+        previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 800);
+  };
+
+  const handleRandom = () => {
+    setIsLoading(true);
+    setTimeout(() => {
+      const random = FONT_PAIRS[Math.floor(Math.random() * FONT_PAIRS.length)];
+      setCurrentPair(random);
+      setHistory(prev => [random, ...prev.filter(p => p.id !== random.id)].slice(0, 5));
+      setIsLoading(false);
+      setIsAnimating(true);
+      setTimeout(() => setIsAnimating(false), 500);
+    }, 500);
+  };
+
+  // Copy CSS Logic
+  const copyToClipboard = (text) => {
+    navigator.clipboard.writeText(text);
+    // Could add a toast here
+  };
+
+  // Code Snippet Generator
+  const getImportCode = () => {
+    const h = currentPair.heading.replace(/\s+/g, '+');
+    const b = currentPair.body.replace(/\s+/g, '+');
+    return `@import url('https://fonts.googleapis.com/css2?family=${h}:wght@400;700&family=${b}:wght@400;500&display=swap');
+
+:root {
+  --font-heading: '${currentPair.heading}', sans-serif;
+  --font-body: '${currentPair.body}', sans-serif;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-heading);
+}
+
+body {
+  font-family: var(--font-body);
+}`;
+  };
+
+  return (
+    <div className={`min-h-screen transition-colors duration-300 font-sans ${darkMode ? 'bg-slate-900 text-slate-100' : 'bg-slate-50 text-slate-900'}`}>
+      <FontLoader heading={currentPair.heading} body={currentPair.body} />
+      
+      {/* --- Navbar --- */}
+      <nav className={`sticky top-0 z-50 backdrop-blur-md border-b px-6 py-4 flex items-center justify-between ${darkMode ? 'bg-slate-900/80 border-slate-800' : 'bg-white/80 border-slate-200'}`}>
+        <div className="flex items-center gap-2">
+          <div className="bg-gradient-to-tr from-violet-600 to-indigo-600 text-white p-2 rounded-lg shadow-lg">
+            <Type size={24} strokeWidth={2.5} />
+          </div>
+          <span className="text-xl font-bold tracking-tight">VibeType<span className="text-violet-600">.ai</span></span>
+        </div>
+        
+        <div className="flex items-center gap-4">
+          <button 
+            onClick={() => setDarkMode(!darkMode)}
+            className={`p-2 rounded-full transition-colors ${darkMode ? 'hover:bg-slate-800 text-yellow-400' : 'hover:bg-slate-100 text-slate-600'}`}
+          >
+            {darkMode ? <Sun size={20} /> : <Moon size={20} />}
+          </button>
+          <a href="#" className="hidden sm:block text-sm font-medium opacity-70 hover:opacity-100">About</a>
+          <button className="bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-4 py-2 rounded-full text-sm font-semibold hover:opacity-90 transition-opacity">
+            Sign In
+          </button>
+        </div>
+      </nav>
+
+      <main className="container mx-auto px-4 py-12 max-w-6xl">
+        
+        {/* --- Hero Section --- */}
+        <div className="text-center mb-16 max-w-3xl mx-auto space-y-6">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-700 dark:text-violet-300 text-xs font-bold uppercase tracking-wider mb-4">
+            <Sparkles size={14} />
+            AI-Powered Typography
+          </div>
+          
+          <h1 className="text-5xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-[1.1] mb-6">
+            Find the perfect fonts by <span className="text-transparent bg-clip-text bg-gradient-to-r from-violet-600 to-pink-500">describing your vibe.</span>
+          </h1>
+          
+          <p className="text-lg text-slate-500 dark:text-slate-400 max-w-2xl mx-auto mb-8">
+            Stop scrolling through thousands of typefaces. Just tell us what you're building, and our matching engine will curate the perfect Google Fonts pair for you.
+          </p>
+
+          {/* Search Input */}
+          <div className="relative max-w-2xl mx-auto group">
+            <div className={`absolute -inset-1 rounded-xl blur opacity-25 group-hover:opacity-50 transition duration-1000 group-hover:duration-200 bg-gradient-to-r from-violet-600 to-pink-600`}></div>
+            <form onSubmit={handleGenerate} className={`relative flex items-center p-2 rounded-xl border shadow-xl transition-all ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200'}`}>
+              <div className="pl-4 pr-2 text-slate-400">
+                <Search size={20} />
+              </div>
+              <input
+                type="text"
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder="e.g. A modern minimalist coffee shop in Tokyo..."
+                className="flex-1 bg-transparent border-none outline-none text-lg py-3 px-2 placeholder:text-slate-300 dark:placeholder:text-slate-600 w-full"
+              />
+              <button 
+                type="submit"
+                disabled={isLoading || !prompt}
+                className={`flex items-center gap-2 px-6 py-3 rounded-lg font-bold text-white transition-all transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed ${isLoading ? 'bg-slate-400' : 'bg-violet-600 hover:bg-violet-700 shadow-lg hover:shadow-violet-500/25'}`}
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 size={20} className="animate-spin" />
+                    <span>Matching...</span>
+                  </>
+                ) : (
+                  <>
+                    <Zap size={20} fill="currentColor" />
+                    <span>Generate</span>
+                  </>
+                )}
+              </button>
+            </form>
+          </div>
+          
+          <div className="flex flex-wrap justify-center gap-2 mt-4 text-sm text-slate-500">
+            <span>Try:</span>
+            <button onClick={() => {setPrompt("Elegant luxury wedding invitation"); }} className="hover:text-violet-600 underline decoration-dotted">Luxury Wedding</button>
+            <span className="opacity-50">•</span>
+            <button onClick={() => {setPrompt("Cyberpunk futuristic tech dashboard"); }} className="hover:text-violet-600 underline decoration-dotted">Cyberpunk Tech</button>
+            <span className="opacity-50">•</span>
+            <button onClick={() => {setPrompt("Friendly organic juice bar"); }} className="hover:text-violet-600 underline decoration-dotted">Organic Brand</button>
+          </div>
+        </div>
+
+        {/* --- Main Content Area --- */}
+        <div className="grid lg:grid-cols-12 gap-8" ref={previewRef}>
+          
+          {/* Left Sidebar: Controls & History */}
+          <div className="lg:col-span-3 space-y-6 order-2 lg:order-1">
+            
+            {/* Action Card */}
+            <div className={`p-6 rounded-2xl border ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200 shadow-sm'}`}>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Controls</h3>
+              
+              <div className="space-y-3">
+                <button 
+                  onClick={handleRandom}
+                  className={`w-full flex items-center justify-between p-3 rounded-lg border transition-all ${darkMode ? 'hover:bg-slate-700 border-slate-700' : 'hover:bg-slate-50 border-slate-200'}`}
+                >
+                  <span className="flex items-center gap-2 font-medium"><RefreshCw size={16} /> Random Pair</span>
+                </button>
+                
+                <button 
+                  onClick={() => setActiveTab(activeTab === 'code' ? 'preview' : 'code')}
+                  className={`w-full flex items-center justify-between p-3 rounded-lg border transition-all ${activeTab === 'code' ? 'border-violet-500 text-violet-600 bg-violet-50 dark:bg-violet-900/20' : darkMode ? 'hover:bg-slate-700 border-slate-700' : 'hover:bg-slate-50 border-slate-200'}`}
+                >
+                  <span className="flex items-center gap-2 font-medium"><Code size={16} /> {activeTab === 'code' ? 'Hide Code' : 'View Code'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* History Card */}
+            <div className={`p-6 rounded-2xl border ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200 shadow-sm'}`}>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-4">Recent History</h3>
+              <div className="space-y-3">
+                {history.length === 0 ? (
+                  <p className="text-sm text-slate-400 italic">No fonts generated yet.</p>
+                ) : (
+                  history.map((h, i) => (
+                    <div 
+                      key={i} 
+                      onClick={() => setCurrentPair(h)}
+                      className={`group cursor-pointer p-3 rounded-lg border transition-all hover:border-violet-500 ${currentPair.id === h.id ? 'ring-2 ring-violet-500 border-transparent' : darkMode ? 'bg-slate-900/50 border-slate-700' : 'bg-slate-50 border-slate-200'}`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300">{h.category}</span>
+                      </div>
+                      <div className="flex flex-col">
+                        <span className="text-lg leading-tight" style={{ fontFamily: h.heading }}>{h.heading}</span>
+                        <span className="text-sm text-slate-400" style={{ fontFamily: h.body }}>+ {h.body}</span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Right Area: Preview */}
+          <div className="lg:col-span-9 order-1 lg:order-2">
+            
+            {/* Header of Preview */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+              <div>
+                <h2 className="text-2xl font-bold flex items-center gap-2">
+                  <span className={`${isAnimating ? 'animate-pulse text-violet-500' : ''} transition-colors`}>{currentPair.heading}</span>
+                  <span className="text-slate-300 text-xl font-light">&</span>
+                  <span className={`${isAnimating ? 'animate-pulse text-violet-500' : ''} transition-colors`}>{currentPair.body}</span>
+                </h2>
+                <p className="text-slate-500 mt-1">{currentPair.description}</p>
+              </div>
+              
+              <div className="flex items-center gap-2">
+                 <button className={`p-2 rounded-lg border transition-all ${darkMode ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`} title="Save to favorites">
+                   <Heart size={20} className="text-slate-400 hover:text-red-500 transition-colors" />
+                 </button>
+                 <a 
+                   href={`https://fonts.google.com/specimen/${currentPair.heading.replace(' ','+')}`} 
+                   target="_blank" 
+                   rel="noreferrer"
+                   className="bg-slate-900 text-white dark:bg-white dark:text-slate-900 px-4 py-2 rounded-lg font-medium text-sm hover:opacity-90 transition-opacity flex items-center gap-2"
+                 >
+                   Download Fonts <ArrowRight size={16} />
+                 </a>
+              </div>
+            </div>
+
+            {/* Tabs Content */}
+            {activeTab === 'preview' ? (
+              <div className={`relative min-h-[500px] rounded-3xl border overflow-hidden transition-all duration-500 ${isAnimating ? 'opacity-50 scale-[0.99]' : 'opacity-100 scale-100'} ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200 shadow-2xl shadow-slate-200/50'}`}>
+                
+                {/* Mock Browser/UI Header */}
+                <div className={`border-b px-6 py-4 flex items-center gap-4 ${darkMode ? 'border-slate-700 bg-slate-900/50' : 'border-slate-100 bg-slate-50/50'}`}>
+                  <div className="flex gap-2">
+                    <div className="w-3 h-3 rounded-full bg-red-400"></div>
+                    <div className="w-3 h-3 rounded-full bg-amber-400"></div>
+                    <div className="w-3 h-3 rounded-full bg-green-400"></div>
+                  </div>
+                  <div className={`h-6 w-full max-w-sm rounded-md mx-auto opacity-20 ${darkMode ? 'bg-slate-600' : 'bg-slate-300'}`}></div>
+                </div>
+
+                {/* Preview Content */}
+                <div className="p-8 md:p-12 lg:p-16 space-y-12">
+                  
+                  {/* Hero Preview */}
+                  <div className="space-y-6 max-w-3xl">
+                    <span className="text-violet-600 font-bold tracking-wider text-sm uppercase" style={{ fontFamily: currentPair.body }}>
+                      Welcome to the Future
+                    </span>
+                    <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold leading-[1.1]" style={{ fontFamily: currentPair.heading }}>
+                      Design with purpose,<br/> build with speed.
+                    </h1>
+                    <p className="text-xl opacity-80 leading-relaxed max-w-2xl" style={{ fontFamily: currentPair.body }}>
+                      This is how your content looks with this typography pairing. It's crucial to check readability and visual harmony before finalizing your design system.
+                    </p>
+                    <div className="flex flex-wrap gap-4 pt-4">
+                      <button className="px-8 py-3 rounded-full bg-violet-600 text-white font-bold transition-transform hover:scale-105" style={{ fontFamily: currentPair.body }}>
+                        Get Started
+                      </button>
+                      <button className={`px-8 py-3 rounded-full border font-bold transition-colors ${darkMode ? 'border-slate-600 hover:bg-slate-700' : 'border-slate-300 hover:bg-slate-50'}`} style={{ fontFamily: currentPair.body }}>
+                        Learn More
+                      </button>
+                    </div>
+                  </div>
+
+                  <hr className={`border-t ${darkMode ? 'border-slate-700' : 'border-slate-100'}`} />
+
+                  {/* Body Text & Features Preview */}
+                  <div className="grid md:grid-cols-2 gap-12">
+                    <div>
+                      <h3 className="text-3xl font-bold mb-6" style={{ fontFamily: currentPair.heading }}>The Philosophy</h3>
+                      <div className="space-y-4 opacity-80 leading-relaxed" style={{ fontFamily: currentPair.body }}>
+                        <p>
+                          Typography is the voice of your design. Choosing the right typeface can dramatically alter the perception of your brand.
+                        </p>
+                        <p>
+                          A good pairing creates balance. The heading font draws attention with personality, while the body font ensures long-form reading is effortless and accessible.
+                        </p>
+                      </div>
+                    </div>
+                    <div className={`p-8 rounded-2xl ${darkMode ? 'bg-slate-900/50' : 'bg-slate-50'}`}>
+                       <h4 className="text-xl font-bold mb-4" style={{ fontFamily: currentPair.heading }}>Visual Harmony</h4>
+                       <ul className="space-y-4" style={{ fontFamily: currentPair.body }}>
+                         {[1,2,3].map((i) => (
+                           <li key={i} className="flex items-start gap-3">
+                             <div className="mt-1 p-1 rounded-full bg-green-100 text-green-600 dark:bg-green-900 dark:text-green-300">
+                               <Check size={12} strokeWidth={4} />
+                             </div>
+                             <span>
+                               This font combination passes WCAG accessibility standards for contrast and legibility at small sizes.
+                             </span>
+                           </li>
+                         ))}
+                       </ul>
+                    </div>
+                  </div>
+
+                </div>
+              </div>
+            ) : (
+              // Code View
+              <div className={`relative rounded-3xl overflow-hidden border ${darkMode ? 'bg-slate-900 border-slate-700' : 'bg-slate-900 border-slate-800'}`}>
+                <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950">
+                  <span className="text-slate-400 font-mono text-sm">styles.css</span>
+                  <button 
+                    onClick={() => copyToClipboard(getImportCode())}
+                    className="flex items-center gap-2 text-xs font-medium bg-slate-800 text-slate-300 px-3 py-1.5 rounded hover:bg-slate-700 transition-colors"
+                  >
+                    <Copy size={14} /> Copy
+                  </button>
+                </div>
+                <pre className="p-6 overflow-x-auto text-sm font-mono leading-relaxed">
+                  <code className="text-pink-400">
+                    {getImportCode().split('\n').map((line, i) => (
+                      <div key={i} className={line.startsWith('@') || line.startsWith(':') ? 'text-violet-400' : line.includes('{') || line.includes('}') ? 'text-slate-500' : 'text-slate-300'}>
+                        {line || ' '}
+                      </div>
+                    ))}
+                  </code>
+                </pre>
+              </div>
+            )}
+            
+          </div>
+        </div>
+
+      </main>
+
+      {/* --- Footer --- */}
+      <footer className={`border-t py-12 mt-12 text-center ${darkMode ? 'border-slate-800 text-slate-500' : 'border-slate-200 text-slate-400'}`}>
+        <p className="flex items-center justify-center gap-2 mb-4">
+          Made with <Heart size={16} className="text-red-500 fill-current" /> by VibeType
+        </p>
+        <p className="text-sm">
+          Simulated AI font pairing engine. All fonts property of Google Fonts.
+        </p>
+      </footer>
+    </div>
+  );
+}
